@@ -5,10 +5,7 @@ import settings
 
 USER_LABEL = "User:"
 ASSISTANT_LABEL = "Assistant:"
-USER_VOICE = ""
-ASSISTANT_VOICE = ""
 STRIP_TABLE = str.maketrans("", "", "*`")
-segmenter = None
 
 def clean_line(line):
     line = line.translate(STRIP_TABLE).strip()
@@ -32,63 +29,71 @@ def load_turns(path):
             turns.append((label, spoken))
     return turns
 
-def choose_voices():
-    global USER_VOICE, ASSISTANT_VOICE
-    USER_VOICE = utils.choose_voice("User voice", 1)
-    ASSISTANT_VOICE = utils.choose_voice("Assistant voice", 8)
+class PhononChat:
+    def __init__(self, turns):
+        self.turns = turns
+        self.synthesizer = utils.Synthesizer()
+        self.voices = self.choose_voices()
+        self.synthesizer.load_model()
+        self.segmenter = self.load_segmenter()
 
-def load_segmenter():
-    global segmenter
-    segmenter = pysbd.Segmenter(language=utils.LANG, clean=False)
+    def choose_voices(self):
+        return {
+            USER_LABEL: self.synthesizer.choose_voice("User voice", settings.USER_VOICE_DEFAULT),
+            ASSISTANT_LABEL: self.synthesizer.choose_voice("Assistant voice", settings.ASSISTANT_VOICE_DEFAULT),
+        }
 
-def split_line(line):
-    if len(line) <= settings.MAX_CHARS:
-        return [line]
-    chunks, buffer = [], ""
-    for sentence in segmenter.segment(line):
-        sentence = sentence.strip()
-        if buffer and len(buffer) + len(sentence) + 1 > settings.MAX_CHARS:
+    def load_segmenter(self):
+        return pysbd.Segmenter(language=self.synthesizer.lang, clean=False)
+
+    def split_line(self, line):
+        if len(line) <= settings.MAX_CHARS:
+            return [line]
+        chunks, buffer = [], ""
+        for sentence in self.segmenter.segment(line):
+            sentence = sentence.strip()
+            if buffer and len(buffer) + len(sentence) + 1 > settings.MAX_CHARS:
+                chunks.append(buffer)
+                buffer = sentence
+            else:
+                buffer = f"{buffer} {sentence}".strip()
+        if buffer:
             chunks.append(buffer)
-            buffer = sentence
-        else:
-            buffer = f"{buffer} {sentence}".strip()
-    if buffer:
-        chunks.append(buffer)
-    return chunks
+        return chunks
 
-def synthesize_turn(label, lines):
-    voice = USER_VOICE if label == USER_LABEL else ASSISTANT_VOICE
-    chunks = [chunk for line in lines for chunk in split_line(line)]
-    gap = utils.silence(settings.LINE_GAP_SECONDS)
-    pieces = []
-    for i, chunk in enumerate(chunks, 1):
-        print(f"[{i}/{len(chunks)}] {chunk}")
-        if pieces:
-            pieces.append(gap)
-        pieces.append(utils.synthesize(chunk, voice))
-    return pieces
+    def synthesize_turn(self, label, lines):
+        voice = self.voices[label]
+        chunks = [chunk for line in lines for chunk in self.split_line(line)]
+        gap = utils.silence(settings.LINE_GAP_SECONDS)
+        pieces = []
+        for i, chunk in enumerate(chunks, 1):
+            print(f"[{i}/{len(chunks)}] {chunk}")
+            if pieces:
+                pieces.append(gap)
+            pieces.append(self.synthesizer.synthesize(chunk, voice))
+        return pieces
 
-def build_audio(turns):
-    gap = utils.silence(settings.TURN_GAP_SECONDS)
-    pieces = []
-    for number, (label, lines) in enumerate(turns, 1):
-        print(f"Turn {number}/{len(turns)} {label}")
-        if pieces:
-            pieces.append(gap)
-        pieces.extend(synthesize_turn(label, lines))
-    return np.concatenate(pieces)
+    def build_audio(self):
+        gap = utils.silence(settings.TURN_GAP_SECONDS)
+        pieces = []
+        for number, (label, lines) in enumerate(self.turns, 1):
+            print(f"Turn {number}/{len(self.turns)} {label}")
+            if pieces:
+                pieces.append(gap)
+            pieces.extend(self.synthesize_turn(label, lines))
+        return np.concatenate(pieces)
+
+    def run(self):
+        utils.save_audio(self.build_audio(), settings.OUTPUT_FILE, settings.MP3_FILE)
+        sentences = [line for _, lines in self.turns for line in lines]
+        voices = f"{self.voices[USER_LABEL]}/{self.voices[ASSISTANT_LABEL]}"
+        utils.write_log(sentences, settings.MP3_FILE, self.synthesizer.lang, voices)
 
 def main():
     turns = load_turns(settings.INPUT_FILE)
     if not turns:
         raise SystemExit(f"No turns found in {settings.INPUT_FILE}")
-    utils.choose_language()
-    choose_voices()
-    utils.load_model()
-    load_segmenter()
-    utils.save_audio(build_audio(turns), settings.OUTPUT_FILE, settings.MP3_FILE)
-    sentences = [line for _, lines in turns for line in lines]
-    utils.write_log(sentences, settings.MP3_FILE, utils.LANG, f"{USER_VOICE}/{ASSISTANT_VOICE}")
+    PhononChat(turns).run()
 
 if __name__ == "__main__":
     print("This requires exporting the Hugging Face token!")

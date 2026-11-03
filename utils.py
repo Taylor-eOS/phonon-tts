@@ -7,45 +7,48 @@ import numpy as np
 import settings
 
 MODEL_TEMPLATE = "hf://gradium/phonon-40m-{lang}"
-LANG = settings.LANGUAGES[0]
 QUANT = ""
-tts = None
 
 def choose_language():
-    global LANG
-    LANG = input(f"Language {'/'.join(settings.LANGUAGES)} ({settings.LANGUAGES[0]}): ").strip().lower() or settings.LANGUAGES[0]
-    while LANG not in settings.LANGUAGES:
-        LANG = input("Unsupported language, try again: ").strip().lower()
+    default = settings.LANGUAGES[0]
+    lang = input(f"Language {'/'.join(settings.LANGUAGES)} ({default}): ").strip().lower() or default
+    while lang not in settings.LANGUAGES:
+        lang = input("Unsupported language, try again: ").strip().lower()
+    return lang
 
-def choose_voice(label="Voice", default=1):
-    options = [(group, name) for group, names in settings.VOICES[LANG].items() for name in names]
-    names = {name.lower(): name for _, name in options}
-    for number, (group, name) in enumerate(options, 1):
-        print(f"{number:2d}. {name} ({group})")
-    default = min(default, len(options))
-    while True:
-        answer = input(f"{label} number/name ({default}): ").strip().lower() or str(default)
-        if answer.isdigit() and 1 <= int(answer) <= len(options):
-            return options[int(answer) - 1][1]
-        if answer in names:
-            return names[answer]
-        print(f"Unsupported voice: {answer}")
+class Synthesizer:
+    def __init__(self):
+        self.lang = choose_language()
+        self.tts = None
 
-def load_model():
-    global tts
-    import ptts
-    kwargs = {"lang": LANG}
-    if QUANT:
-        kwargs["quant"] = QUANT
-    tts = ptts.TTS(MODEL_TEMPLATE.format(lang=LANG), **kwargs)
+    def choose_voice(self, label="Voice", default=settings.VOICE_DEFAULT):
+        options = [(group, name) for group, names in settings.VOICES[self.lang].items() for name in names]
+        names = {name.lower(): name for _, name in options}
+        for number, (group, name) in enumerate(options, 1):
+            print(f"{number:2d}. {name} ({group})")
+        default = min(default, len(options))
+        while True:
+            answer = input(f"{label} number/name ({default}): ").strip().lower() or str(default)
+            if answer.isdigit() and 1 <= int(answer) <= len(options):
+                return options[int(answer) - 1][1]
+            if answer in names:
+                return names[answer]
+            print(f"Unsupported voice: {answer}")
 
-def synthesize(text, voice):
-    start = time.perf_counter()
-    samples = np.asarray(tts.synth(text, voice=voice), dtype=np.float32).reshape(-1)
-    elapsed = time.perf_counter() - start
-    duration = samples.size / settings.SAMPLE_RATE
-    print(f"{duration:.2f}s audio in {elapsed:.3f}s {duration / elapsed:.1f}x")
-    return samples
+    def load_model(self):
+        import ptts
+        kwargs = {"lang": self.lang}
+        if QUANT:
+            kwargs["quant"] = QUANT
+        self.tts = ptts.TTS(MODEL_TEMPLATE.format(lang=self.lang), **kwargs)
+
+    def synthesize(self, text, voice):
+        start = time.perf_counter()
+        samples = np.asarray(self.tts.synth(text, voice=voice), dtype=np.float32).reshape(-1)
+        elapsed = time.perf_counter() - start
+        duration = samples.size / settings.SAMPLE_RATE
+        print(f"{duration:.2f}s audio in {elapsed:.3f}s {duration / elapsed:.1f}x")
+        return samples
 
 def silence(seconds):
     return np.zeros(int(seconds * settings.SAMPLE_RATE), dtype=np.float32)
