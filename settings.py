@@ -14,4 +14,15 @@ VOICES = {
         "Male": ["Noa", "Lucía-Sol", "Candela", "Celia", "Alba", "Alicia", "Nerea"],
     },
 }
-OFFLINE = True
+INPUT_FILE = "input.txt"
+OUTPUT_FILE = "chat.wav"
+MP3_FILE = "chat.mp3"
+LOG_FILE = "speaker.log"
+LANGUAGES = ("en", "de", "es")
+SAMPLE_RATE = 24000
+MP3_BITRATE = "128k" #128k 160k 192k
+GAP_SECONDS = 1.6
+LOG_WORDS = 15
+MAX_CHARS = 500
+LINE_GAP_SECONDS = 0.3
+TURN_GAP_SECONDS = 0.8
