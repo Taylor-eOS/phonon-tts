@@ -6,6 +6,7 @@ import settings
 USER_LABEL = "User:"
 ASSISTANT_LABEL = "Assistant:"
 STRIP_TABLE = str.maketrans("", "", "*`")
+TURN_MARK = "\0"
 
 def clean_line(line):
     line = line.translate(STRIP_TABLE).strip()
@@ -17,8 +18,11 @@ def clean_line(line):
 def load_turns(path):
     with open(path, "r", encoding="utf-8") as handle:
         lines = [line.rstrip() for line in handle]
+    text = "\n\n" + "\n".join(lines)
+    for label in (USER_LABEL, ASSISTANT_LABEL):
+        text = text.replace(f"\n\n{label}\n", f"{TURN_MARK}{label}\n")
     turns = []
-    for block in ("\n" + "\n".join(lines) + "\n").split("\n---\n"):
+    for block in text.split(TURN_MARK):
         label, _, content = block.strip().partition("\n")
         if not label:
             continue
