@@ -19,30 +19,40 @@ def output_paths(index, total):
     suffix = "" if total == 1 else f"_{index:0{max(2, len(str(total)))}d}"
     return f"output{suffix}.wav", f"output{suffix}.mp3"
 
+def ask_voice_per_segment():
+    answer = input("Different voice per segment y/N: ").strip().lower()
+    return answer.startswith("y")
+
 class Phonon:
-    def __init__(self):
+    def __init__(self, segments):
+        self.segments = segments
         self.synthesizer = utils.Synthesizer()
         self.voice = self.synthesizer.choose_voice()
-        self.segments = load_sentences(settings.INPUT_FILE)
+        self.voice_per_segment = ask_voice_per_segment()
         self.synthesizer.load_model()
 
-    def process_segment(self, sentences, wav_file, mp3_file):
-        gap = utils.silence(settings.GAP_SECONDS)
-        all_samples = []
-        for i, text in enumerate(sentences, 1):
-            print(f"[{i}/{len(sentences)}] {text}")
-            all_samples.extend([self.synthesizer.synthesize(text, self.voice), gap])
-        utils.save_audio(np.concatenate(all_samples), wav_file, mp3_file)
-        utils.write_log(sentences, mp3_file, self.synthesizer.lang, self.voice)
+    def segment_voice(self, index):
+        if self.voice_per_segment:
+            return self.synthesizer.voice_at(self.voice, index - 1)
+        return self.voice
+
+    def process_segment(self, sentences, wav_file, mp3_file, voice):
+        pieces = self.synthesizer.synthesize_lines(sentences, voice, settings.GAP_SECONDS)
+        utils.save_audio(np.concatenate(pieces), wav_file, mp3_file)
+        utils.write_log(sentences, mp3_file, self.synthesizer.lang, voice)
 
     def run(self):
         for index, sentences in enumerate(self.segments, 1):
-            print(f"Segment {index}/{len(self.segments)}")
+            voice = self.segment_voice(index)
+            print(f"Segment {index}/{len(self.segments)} ({voice})")
             wav_file, mp3_file = output_paths(index, len(self.segments))
-            self.process_segment(sentences, wav_file, mp3_file)
+            self.process_segment(sentences, wav_file, mp3_file, voice)
 
 def main():
-    Phonon().run()
+    segments = load_sentences(settings.INPUT_FILE)
+    if not segments:
+        raise SystemExit(f"No sentences found in {settings.INPUT_FILE}")
+    Phonon(segments).run()
 
 if __name__ == "__main__":
     print("This requires exporting the Hugging Face token.")

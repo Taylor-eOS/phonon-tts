@@ -10,8 +10,8 @@ VOICES = {
         "UK Male": ["Teddy", "Toby", "Spencer", "Edwin", "Hugh", "Alfie"],
     },
     "es": {
-        "Female": ["Marcos", "Borja", "Iker", "Nuno", "Izan", "Guillermo"],
-        "Male": ["Noa", "Lucía-Sol", "Candela", "Celia", "Alba", "Alicia", "Nerea"],
+        "Female": ["Noa", "Lucía-Sol", "Candela", "Celia", "Alba", "Alicia", "Nerea"],
+        "Male": ["Marcos", "Borja", "Iker", "Nuno", "Izan", "Guillermo"],
     },
 }
 INPUT_FILE = "input.txt"

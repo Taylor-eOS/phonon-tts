@@ -66,16 +66,8 @@ class PhononChat:
         return chunks
 
     def synthesize_turn(self, label, lines):
-        voice = self.voices[label]
         chunks = [chunk for line in lines for chunk in self.split_line(line)]
-        gap = utils.silence(settings.LINE_GAP_SECONDS)
-        pieces = []
-        for i, chunk in enumerate(chunks, 1):
-            print(f"[{i}/{len(chunks)}] {chunk}")
-            if pieces:
-                pieces.append(gap)
-            pieces.append(self.synthesizer.synthesize(chunk, voice))
-        return pieces
+        return self.synthesizer.synthesize_lines(chunks, self.voices[label], settings.LINE_GAP_SECONDS)
 
     def build_audio(self):
         gap = utils.silence(settings.TURN_GAP_SECONDS)

@@ -21,8 +21,15 @@ class Synthesizer:
         self.lang = choose_language()
         self.tts = None
 
+    def voice_options(self):
+        return [(group, name) for group, names in settings.VOICES[self.lang].items() for name in names]
+
+    def voice_at(self, start, offset):
+        names = [name for _, name in self.voice_options()]
+        return names[(names.index(start) + offset) % len(names)]
+
     def choose_voice(self, label="Voice", default=settings.VOICE_DEFAULT):
-        options = [(group, name) for group, names in settings.VOICES[self.lang].items() for name in names]
+        options = self.voice_options()
         names = {name.lower(): name for _, name in options}
         for number, (group, name) in enumerate(options, 1):
             print(f"{number:2d}. {name} ({group})")
@@ -49,6 +56,16 @@ class Synthesizer:
         duration = samples.size / settings.SAMPLE_RATE
         print(f"{duration:.2f}s audio in {elapsed:.3f}s {duration / elapsed:.1f}x")
         return samples
+
+    def synthesize_lines(self, texts, voice, gap_seconds):
+        gap = silence(gap_seconds)
+        pieces = []
+        for i, text in enumerate(texts, 1):
+            print(f"[{i}/{len(texts)}] {text}")
+            if pieces:
+                pieces.append(gap)
+            pieces.append(self.synthesize(text, voice))
+        return pieces
 
 def silence(seconds):
     return np.zeros(int(seconds * settings.SAMPLE_RATE), dtype=np.float32)
